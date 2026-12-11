@@ -1,0 +1,36 @@
+name: Automated PCB Build & Route
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-pcb:
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/inti-cmnb/kicad8_auto_full:latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Find KiCad PCB file and Autoroute
+        run: |
+          PCB_FILE=$(find . -maxdepth 2 -name "*.kicad_pcb" | head -n 1)
+          echo "Found PCB: $PCB_FILE"
+          xvfb-run -a python3 scripts/autoroute.py "$PCB_FILE"
+
+      - name: Run KiBot DRC, ERC & Export Deliverables
+        run: |
+          kibot -c kibot.yaml
+
+      - name: Upload Finished PCB & Manufacturing Package
+        uses: actions/upload-artifact@v4
+        with:
+          name: pcb-deliverables
+          path: |
+            *.kicad_pcb
+            manufacturing/*_Fab_Package.zip
+            manufacturing/*_BOM.csv
+            manufacturing/*_CPL.csv
